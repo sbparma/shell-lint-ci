@@ -1,0 +1,5 @@
+{
+  "shellcheck_severity": "warning",
+  "discover_shebang": true,
+  "exclude_dirs": [".git", "node_modules", "vendor"]
+}
