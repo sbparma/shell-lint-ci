@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+repo_root="$(cd -- "$script_dir/.." && pwd)"
+
+# shellcheck source=../lib/checks.sh
+source "$repo_root/lib/checks.sh"
+
+usage() {
+  cat <<'EOF'
+usage: bin/lint-shell [options] [paths...]
+
+options:
+  --root DIR        repository root (default: script parent)
+  --config FILE     json config (default: config/lint.json)
+  --no-shellcheck   run syntax checks only
+  --list            print selected files and exit
+  --quiet           only print failures
+  -h, --help        show this help
+EOF
+}
+
+root="$repo_root"
+config="$repo_root/config/lint.json"
+use_shellcheck=1
+list_only=0
+quiet=0
+paths=()
+
+while (($# > 0)); do
+  case "$1" in
+    --root)
+      root="${2:?missing value for --root}"
+      shift 2
+      ;;
+    --config)
+      config="${2:?missing value for --config}"
+      shift 2
+      ;;
+    --no-shellcheck)
+      use_shellcheck=0
+      shift
+      ;;
+    --list)
+      list_only=1
+      shift
+      ;;
+    --quiet)
+      quiet=1
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    --)
+      shift
+      while (($# > 0)); do
+        paths+=("$1")
+        shift
+      done
+      ;;
+    -*)
+      printf 'unknown option: %s\n' "$1" >&2
+      usage >&2
+      exit 2
+      ;;
+    *)
+      paths+=("$1")
+      shift
+      ;;
+  esac
+done
+
+if ((${#paths[@]} == 0)); then
+  mapfile -t paths < <(discover_shell_files "$root")
+fi
+
+if ((${#paths[@]} == 0)); then
+  printf 'no shell files found under %s\n' "$root" >&2
+  exit 3
+fi
+
+if ((list_only)); then
+  printf '%s\n' "${paths[@]}"
+  exit 0
+fi
+
+if [[ -f "$config" ]]; then
+  load_config "$config"
+fi
+
+if ((quiet == 0)); then
+  printf 'lint-shell: %d file(s)\n' "${#paths[@]}"
+fi
+
+failures=0
+for path in "${paths[@]}"; do
+  if ! syntax_check "$path"; then
+    failures=$((failures + 1))
+    continue
+  fi
+  if ((use_shellcheck)) && command -v shellcheck >/dev/null 2>&1; then
+    if ! shellcheck_check "$path"; then
+      failures=$((failures + 1))
+    fi
+  elif ((quiet == 0)); then
+    printf 'skip shellcheck: %s\n' "$path"
+  fi
+done
+
+if ((failures > 0)); then
+  printf '%d file(s) failed\n' "$failures" >&2
+  exit 1
+fi
+
+if ((quiet == 0)); then
+  printf 'ok\n'
+fi
+
+exit 0
