@@ -8,6 +8,6 @@ bin/lint-shell --no-shellcheck bin tests
 bin/lint-shell --list
 ```
 
-Exit codes: `0` clean, `1` lint failures, `2` usage, `3` no files.
+Exit codes: `0` clean, `1` lint failures, `2` usage, `3` no files. Config lives in `config/lint.json` and can lower or raise the shellcheck severity.
 
 Tests: `tests/run-tests.sh`.
